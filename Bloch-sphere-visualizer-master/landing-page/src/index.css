@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: theme("fontFamily.body");
+  background-color: #020617;
+  min-height: 100%;
+}
+
+body {
+  @apply antialiased bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950;
+}
+
+.hero-gradient {
+  background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.35), transparent 45%),
+    radial-gradient(circle at top right, rgba(168, 85, 247, 0.3), transparent 40%),
+    radial-gradient(circle at bottom, rgba(16, 185, 129, 0.28), transparent 45%);
+}
+
+.grid-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.7) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.neon-button {
+  @apply relative inline-flex items-center justify-center rounded-full bg-gradient-to-r from-sky-400 via-sky-300 to-cyan-400 px-8 py-4 text-lg font-semibold text-slate-900 shadow-aurora transition;
+}
+
+.neon-button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.45), transparent 60%);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  z-index: -1;
+}
+
+.neon-button:hover::after,
+.neon-button:focus-visible::after {
+  opacity: 1;
+}
+
+.feature-card {
+  @apply relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-lg transition-all duration-300 hover:border-sky-400/40 hover:shadow-aurora;
+}
+
+.feature-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgba(56, 189, 248, 0.15), transparent 35%, rgba(192, 132, 252, 0.12));
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.feature-card:hover::after {
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .hero-title {
+    @apply text-4xl;
+  }
+}
