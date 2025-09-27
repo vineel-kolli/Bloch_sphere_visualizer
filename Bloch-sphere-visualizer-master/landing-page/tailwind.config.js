@@ -17,8 +17,9 @@ module.exports = {
         }
       },
       fontFamily: {
-        display: ['"Poppins"', '"Inter"', 'system-ui', 'sans-serif'],
-        body: ['"Inter"', 'system-ui', 'sans-serif']
+        display: ['"Orbitron"', '"Inter"', 'system-ui', 'sans-serif'],
+        body: ['"Inter"', 'system-ui', 'sans-serif'],
+        mono: ['"Fira Code"', 'monospace']
       },
       boxShadow: {
         aurora: "0 0 60px rgba(56, 189, 248, 0.35)",
