@@ -14,85 +14,79 @@ from services.quantum_services import (
     summarise_circuit,
 )
 from services.simulation_service import SimulationResult
-from services.ui_helpers import render_lottie
 from services.visualization_services import (
     bloch_evolution_animation,
     bloch_sphere,
     render_probability_echarts,
 )
-from utils import state as state_utils
-
-from .components import render_circuit_canvas, render_gate_library, render_live_state_panel
+from .components import render_circuit_canvas, render_gate_library
 
 
-def render_welcome_page() -> None:
-    """Render the landing screen with hero content and quick stats."""
-    st.markdown(
-        """
-        <div class=\"glass-card\" style=\"padding:40px;\">
-            <h1 style=\"font-family:'Orbitron',sans-serif;font-size:2.8rem;color:#E0F7FA;letter-spacing:0.12em;\">Quantum Bloch Sphere Mission Control</h1>
-            <p style=\"color:#8BD8FF;font-size:1.05rem;margin-top:0.5rem;\">Design, simulate, and visualize quantum circuits with cinematic clarity.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+def _render_qubit_tabs(
+    simulation: SimulationResult,
+    *,
+    key_prefix: str,
+    card_title_prefix: str,
+) -> None:
+    labels = list(simulation.probabilities.keys())
+    values = [simulation.probabilities[label] for label in labels]
+    bloch_tabs = st.tabs([f"Qubit {snap.qubit}" for snap in simulation.bloch_snapshots])
+    for tab, snapshot in zip(bloch_tabs, simulation.bloch_snapshots):
+        with tab:
+            st.markdown(
+                f"""
+                <div class=\"glass-card\" style=\"padding:24px;\">
+                    <h4 style='color:#00D4FF;'>{card_title_prefix} Qubit {snapshot.qubit}</h4>
+                """,
+                unsafe_allow_html=True,
+            )
+            prob_col, bloch_col = st.columns([1.1, 0.9], gap="large")
+            with prob_col:
+                st.markdown("**Probability Landscape**")
+                if labels:
+                    render_probability_echarts(
+                        labels,
+                        values,
+                        key=f"{key_prefix}-prob-tab-{snapshot.qubit}",
+                    )
+                else:
+                    st.warning("No measurement outcomes available.")
+                if simulation.simulator == "qasm" and simulation.counts:
+                    st.caption(
+                        f"QASM simulator • {sum(simulation.counts.values())} shots"
+                    )
+                else:
+                    st.caption("Statevector simulator • Analytic probabilities")
 
-    hero_left, hero_right = st.columns([1.2, 0.8], gap="large")
-    with hero_left:
-        st.markdown(
-            """
-            <div class=\"glass-card\">
-                <h2 style=\"font-family:'Orbitron',sans-serif;color:#00D4FF;\">Why Explorers Love This Lab</h2>
-                <ul style=\"line-height:1.7;color:#E0F7FA;\">
-                    <li>🎛️ <strong>IBM-inspired Composer</strong>: drag & drop gates with live QASM sync.</li>
-                    <li>🪐 <strong>Immersive Bloch Spheres</strong>: animate pure state journeys in 3D.</li>
-                    <li>⚡ <strong>Quantum Analytics</strong>: neon dashboards powered by Plotly & ECharts.</li>
-                    <li>🛡️ <strong>Mission Health</strong>: monitor uptime, CPU, and memory at a glance.</li>
-                </ul>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        with st.container():
-            st.markdown('<div class="glow-button">', unsafe_allow_html=True)
-            if st.button("Enter Circuit Builder", key="cta-builder", help="Jump straight into the designer"):
-                st.session_state.sidebar_navigation = "Circuit Builder"
-                st.rerun()
-            st.markdown('</div>', unsafe_allow_html=True)
+            with bloch_col:
+                st.markdown("**Bloch Sphere**")
+                st.plotly_chart(
+                    bloch_sphere(snapshot.vector, title="Final State"),
+                    use_container_width=True,
+                    key=f"{key_prefix}-bloch-{snapshot.qubit}",
+                )
+                st.caption(f"Purity: {snapshot.purity:.6f}")
+                path = simulation.bloch_paths.get(snapshot.qubit, [])
+                if len(path) > 1:
+                    st.markdown("**Evolution**")
+                    animation = bloch_evolution_animation(path, title="Evolution")
+                    st.plotly_chart(
+                        animation,
+                        use_container_width=True,
+                        key=f"{key_prefix}-evolution-{snapshot.qubit}",
+                    )
+                else:
+                    st.info("Add more gates to see motion.")
 
-    with hero_right:
-        render_lottie("https://assets4.lottiefiles.com/packages/lf20_touohxv0.json", height=300)
-        st.markdown(
-            """
-            <div class=\"glass-card\" style=\"margin-top:18px;\">
-                <h3 style=\"color:#8BD8FF;\">Quantum Quick Stats</h3>
-                <div style=\"display:flex;gap:20px;flex-wrap:wrap;\">
-                    <div style=\"flex:1;min-width:120px;\">
-                        <span style=\"color:#00F5FF;font-size:2rem;font-family:'Orbitron';\">3</span>
-                        <p style=\"margin:0;color:#E0F7FA;\">Default Qubits</p>
-                    </div>
-                    <div style=\"flex:1;min-width:120px;\">
-                        <span style=\"color:#FF8B94;font-size:2rem;font-family:'Orbitron';\">8</span>
-                        <p style=\"margin:0;color:#E0F7FA;\">Timeline Steps</p>
-                    </div>
-                    <div style=\"flex:1;min-width:120px;\">
-                        <span style=\"color:#FFE66D;font-size:2rem;font-family:'Orbitron';\">∞</span>
-                        <p style=\"margin:0;color:#E0F7FA;\">Design Paths</p>
-                    </div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("---")
-    col_a, col_b, col_c = st.columns(3)
-    col_a.metric("Active Qubits", st.session_state.n_qubits, help="Configured qubits in the builder")
-    col_b.metric("Circuit Depth", st.session_state.depth, help="Timeline slots available")
-    sim = state_utils.get_simulation()
-    col_c.metric("Simulation", "Ready" if sim else "Awaiting Run")
+            st.markdown("</div>", unsafe_allow_html=True)
 
 
+def _render_entanglement_map(simulation: SimulationResult) -> None:
+    st.markdown("### 🔗 Entanglement Map")
+    if simulation.entangled_pairs:
+        st.success(" • ".join([f"q[{a}] ⟷ q[{b}]" for a, b in simulation.entangled_pairs]))
+    else:
+        st.info("No entangled pairs detected in the last run.")
 def render_circuit_builder_page(simulation: Optional[SimulationResult]) -> Dict[str, Any]:
     """Render the circuit builder workspace and capture user interactions."""
     st.markdown("## 🛠️ Quantum Circuit Forge")
@@ -160,69 +154,46 @@ def render_circuit_builder_page(simulation: Optional[SimulationResult]) -> Dict[
             st.info(f"Place {step} qubit for {st.session_state.pending_twoq_gate}")
 
         clicked_cell: Optional[Tuple[int, int]] = None
-        layout = st.columns([2.2, 1])
-        with layout[0]:
-            for r in range(st.session_state.n_qubits):
-                row_cols = st.columns(st.session_state.depth + 1)
-                row_cols[0].markdown(
-                    f"<span style='font-family:Orbitron;color:#8BD8FF;'>q[{r}]</span>",
-                    unsafe_allow_html=True,
-                )
-                for c in range(st.session_state.depth):
-                    cell = st.session_state.grid[r][c]
-                    label = "○"
-                    gate = cell.get("gate")
-                    if gate:
-                        if cell.get("role") == "single":
-                            if gate in {"RX", "RY", "RZ"}:
-                                angle_val = cell.get("param") or 0.0
-                                label = f"{gate}\n({angle_val:.2f})"
-                            else:
-                                label = gate
-                        elif cell.get("role") == "control":
-                            label = "●"
-                        elif cell.get("role") == "target":
-                            if gate == "CX":
-                                label = "⊕"
-                            elif gate == "CZ":
-                                label = "CZ"
-                            elif gate == "SWAP":
-                                label = "⟷"
-                    if row_cols[c + 1].button(label, key=f"grid-{r}-{c}", use_container_width=True):
-                        clicked_cell = (r, c)
-
-            render_circuit_canvas(st.session_state.grid, st.session_state.n_qubits, st.session_state.depth)
-
-            action_cols = st.columns(4)
-            if action_cols[0].button("Repair Links", use_container_width=True):
-                events["repair"] = True
-            if action_cols[1].button("Clear", use_container_width=True):
-                events["clear"] = True
-            if action_cols[2].button("Sync QASM", use_container_width=True):
-                events["sync"] = True
-            if action_cols[3].button("Copy Stats", use_container_width=True):
-                events["stats"] = summarise_circuit(st.session_state.grid)
-
-        with layout[1]:
-            simulator_mode = st.radio(
-                "Simulator",
-                options=["Statevector", "QASM"],
-                horizontal=True,
-                index=0 if st.session_state.simulator_mode == "statevector" else 1,
+        for r in range(st.session_state.n_qubits):
+            row_cols = st.columns(st.session_state.depth + 1)
+            row_cols[0].markdown(
+                f"<span style='font-family:Orbitron;color:#8BD8FF;'>q[{r}]</span>",
+                unsafe_allow_html=True,
             )
-            events["simulator_mode"] = simulator_mode.lower()
+            for c in range(st.session_state.depth):
+                cell = st.session_state.grid[r][c]
+                label = "○"
+                gate = cell.get("gate")
+                if gate:
+                    if cell.get("role") == "single":
+                        if gate in {"RX", "RY", "RZ"}:
+                            angle_val = cell.get("param") or 0.0
+                            label = f"{gate}\n({angle_val:.2f})"
+                        else:
+                            label = gate
+                    elif cell.get("role") == "control":
+                        label = "●"
+                    elif cell.get("role") == "target":
+                        if gate == "CX":
+                            label = "⊕"
+                        elif gate == "CZ":
+                            label = "CZ"
+                        elif gate == "SWAP":
+                            label = "⟷"
+                if row_cols[c + 1].button(label, key=f"grid-{r}-{c}", use_container_width=True):
+                    clicked_cell = (r, c)
 
-            if simulator_mode.lower() == "qasm":
-                shots = st.slider(
-                    "Shots",
-                    min_value=256,
-                    max_value=4096,
-                    step=256,
-                    value=int(st.session_state.get("shots", 1024)),
-                )
-                events["shots"] = int(shots)
+        render_circuit_canvas(st.session_state.grid, st.session_state.n_qubits, st.session_state.depth)
 
-            render_live_state_panel(simulation)
+        action_cols = st.columns(4)
+        if action_cols[0].button("Repair Links", use_container_width=True):
+            events["repair"] = True
+        if action_cols[1].button("Clear", use_container_width=True):
+            events["clear"] = True
+        if action_cols[2].button("Sync QASM", use_container_width=True):
+            events["sync"] = True
+        if action_cols[3].button("Copy Stats", use_container_width=True):
+            events["stats"] = summarise_circuit(st.session_state.grid)
 
         if clicked_cell:
             events["cell_click"] = clicked_cell
@@ -253,43 +224,36 @@ def render_circuit_builder_page(simulation: Optional[SimulationResult]) -> Dict[
             top_cards[1].metric("Entangled Pairs", len(simulation.entangled_pairs))
             peak = max(simulation.probabilities.values()) if simulation.probabilities else 0
             top_cards[2].metric("Peak Probability", f"{peak:.3f}")
-
-            st.markdown("### 🔄 Probability Flow")
-            labels = list(simulation.probabilities.keys())
-            values = [simulation.probabilities[label] for label in labels]
-            render_probability_echarts(labels, values, key="probabilities-simulation-tab")
-
-            bloch_tabs = st.tabs([f"Qubit {snap.qubit}" for snap in simulation.bloch_snapshots])
-            paths = simulation.bloch_paths
-            for tab, snapshot in zip(bloch_tabs, simulation.bloch_snapshots):
-                with tab:
-                    col_left, col_right = st.columns([1.1, 0.9])
-                    with col_left:
-                        st.markdown(f"Purity: `{snapshot.purity:.6f}`")
-                        st.plotly_chart(
-                            bloch_sphere(snapshot.vector, title="Final State"),
-                            use_container_width=True,
-                            key=f"builder-bloch-{snapshot.qubit}",
-                        )
-                    with col_right:
-                        path = paths.get(snapshot.qubit, [])
-                        if len(path) > 1:
-                            animation = bloch_evolution_animation(path, title="Evolution")
-                            st.plotly_chart(
-                                animation,
-                                use_container_width=True,
-                                key=f"builder-evolution-{snapshot.qubit}",
-                            )
-                        else:
-                            st.warning("Add more gates to see motion.")
-
-            st.markdown("### 🔗 Entanglement Map")
-            if simulation.entangled_pairs:
-                st.success(" • ".join([f"q[{a}] ⟷ q[{b}]" for a, b in simulation.entangled_pairs]))
-            else:
-                st.info("No entangled pairs detected in the last run.")
+            _render_qubit_tabs(
+                simulation,
+                key_prefix="builder",
+                card_title_prefix="Quantum State •",
+            )
+            _render_entanglement_map(simulation)
 
     return events
+
+
+def render_simulation_page(simulation: Optional[SimulationResult]) -> None:
+    """Dedicated simulation view with per-qubit insights."""
+    st.markdown("## 🚀 Mission Simulation Bay")
+    if not simulation:
+        st.info("Run or modify a circuit to populate live simulation data.")
+        return
+
+    top_cards = st.columns(3)
+    mode_label = "QASM" if simulation.simulator == "qasm" else "Statevector"
+    top_cards[0].metric("Active Mode", mode_label)
+    top_cards[1].metric("Tracked States", len(simulation.probabilities))
+    peak = max(simulation.probabilities.values()) if simulation.probabilities else 0
+    top_cards[2].metric("Peak Probability", f"{peak:.3f}")
+
+    _render_qubit_tabs(
+        simulation,
+        key_prefix="simulation",
+        card_title_prefix="Live State •",
+    )
+    _render_entanglement_map(simulation)
 
 
 def render_analytics_page(simulation: Optional[SimulationResult]) -> None:
@@ -304,76 +268,9 @@ def render_analytics_page(simulation: Optional[SimulationResult]) -> None:
     top_cards[1].metric("Entangled Pairs", len(simulation.entangled_pairs))
     peak = max(simulation.probabilities.values()) if simulation.probabilities else 0
     top_cards[2].metric("Peak Probability", f"{peak:.3f}")
-
-    st.markdown("### 🔄 Probability Flow")
-    labels = list(simulation.probabilities.keys())
-    values = [simulation.probabilities[label] for label in labels]
-    render_probability_echarts(labels, values, key="probabilities-analytics")
-
-    bloch_tabs = st.tabs([f"Qubit {snap.qubit}" for snap in simulation.bloch_snapshots])
-    for tab, snapshot in zip(bloch_tabs, simulation.bloch_snapshots):
-        with tab:
-            col_left, col_right = st.columns([1.1, 0.9])
-            with col_left:
-                st.markdown(f"Purity: `{snapshot.purity:.6f}`")
-                st.plotly_chart(
-                    bloch_sphere(snapshot.vector, title="Final State"),
-                    use_container_width=True,
-                    key=f"analytics-bloch-{snapshot.qubit}",
-                )
-            with col_right:
-                path = simulation.bloch_paths.get(snapshot.qubit, [])
-                if len(path) > 1:
-                    animation = bloch_evolution_animation(path, title="Evolution")
-                    st.plotly_chart(
-                        animation,
-                        use_container_width=True,
-                        key=f"analytics-evolution-{snapshot.qubit}",
-                    )
-                else:
-                    st.warning("Add more gates to see motion.")
-
-    st.markdown("### 🔗 Entanglement Map")
-    if simulation.entangled_pairs:
-        st.success(" • ".join([f"q[{a}] ⟷ q[{b}]" for a, b in simulation.entangled_pairs]))
-    else:
-        st.info("No entangled pairs detected in the last run.")
-
-
-def render_health_page(stats: Dict[str, str]) -> None:
-    """Display environment metrics and diagnostics for the Streamlit node."""
-    st.markdown("## 🩺 System Health")
-    health_cols = st.columns(3)
-    health_cols[0].metric("CPU", stats["cpu"])
-    health_cols[1].metric("Memory", stats["memory"])
-    health_cols[2].metric("Uptime", stats["uptime"])
-
-    st.markdown("### Diagnostics")
-    diag_cols = st.columns(2)
-    with diag_cols[0]:
-        st.markdown(
-            f"""
-            <div class=\"glass-card\">
-                <h4 style='color:#00D4FF;'>Platform</h4>
-                <p>{stats['platform']}</p>
-                <h4 style='color:#00D4FF;'>Python</h4>
-                <p>{stats['python']}</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with diag_cols[1]:
-        st.markdown(
-            f"""
-            <div class=\"glass-card\">
-                <h4 style='color:#FFE66D;'>Boot Time</h4>
-                <p>{stats['boot']}</p>
-                <h4 style='color:#FFE66D;'>Streamlit Node</h4>
-                <p>Healthy ✅</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("### Guidance")
-    st.info("Ensure `streamlit run app.py` uses the included requirements for the full neon experience.")
+    _render_qubit_tabs(
+        simulation,
+        key_prefix="analytics",
+        card_title_prefix="Insights •",
+    )
+    _render_entanglement_map(simulation)

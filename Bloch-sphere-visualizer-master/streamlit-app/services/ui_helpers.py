@@ -1,17 +1,13 @@
 """UI utilities: theming, navigation, and delightful touches."""
 from __future__ import annotations
 
-from datetime import datetime
 from functools import lru_cache
-from typing import Dict, Iterable, Optional
+from typing import Dict, Optional
 
 import requests
 import streamlit as st
 from streamlit_lottie import st_lottie
 from streamlit_option_menu import option_menu
-
-
-START_TIME = datetime.utcnow()
 
 
 @lru_cache(maxsize=4)
@@ -33,7 +29,7 @@ def render_lottie(url: str, height: int = 220) -> None:
 
 def inject_global_styles() -> None:
     st.markdown(
-        """
+        '''
         <style>
             @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600&display=swap');
 
@@ -105,75 +101,44 @@ def inject_global_styles() -> None:
                 background-color: #00F5FF;
             }
         </style>
-        """,
+        '''
+        ,
         unsafe_allow_html=True,
     )
 
 
 def sidebar_navigation() -> str:
     with st.sidebar:
-        st.markdown("## 🚀 Quantum Command Console")
-        options = ["Welcome", "Circuit Builder", "Analytics", "Health"]
-        default = st.session_state.get("sidebar_navigation", "Welcome")
+        st.markdown('## 🚀 Quantum Command Console')
+        options = ['Circuit Builder', 'Simulation', 'Analytics']
+        default = st.session_state.get('sidebar_navigation', 'Circuit Builder')
         choice = option_menu(
-            menu_title="Navigate",
+            menu_title='Navigate',
             options=options,
-            icons=["house", "cpu", "graph-up", "activity"],
-            menu_icon="moon-stars",
+            icons=['cpu', 'diagram-3', 'graph-up'],
+            menu_icon='moon-stars',
             default_index=options.index(default) if default in options else 0,
             styles={
-                "container": {
-                    "background-color": "rgba(6, 12, 28, 0.6)",
-                    "padding": "1rem",
-                    "border-radius": "18px",
-                    "box-shadow": "0 14px 28px rgba(0,0,0,0.35)",
+                'container': {
+                    'background-color': 'rgba(6, 12, 28, 0.6)',
+                    'padding': '1rem',
+                    'border-radius': '18px',
+                    'box-shadow': '0 14px 28px rgba(0,0,0,0.35)',
                 },
-                "icon": {"color": "#00D4FF", "font-size": "18px"},
-                "nav-link": {
-                    "font-size": "15px",
-                    "margin": "6px 0",
-                    "border-radius": "12px",
-                    "text-transform": "uppercase",
-                    "letter-spacing": "0.08em",
-                    "color": "#b9d6ff",
+                'icon': {'color': '#00D4FF', 'font-size': '18px'},
+                'nav-link': {
+                    'font-size': '15px',
+                    'margin': '6px 0',
+                    'border-radius': '12px',
+                    'text-transform': 'uppercase',
+                    'letter-spacing': '0.08em',
+                    'color': '#b9d6ff',
                 },
-                "nav-link-selected": {
-                    "background": "linear-gradient(90deg, rgba(0, 212, 255, 0.3), rgba(0, 118, 255, 0.4))",
-                    "color": "#FFFFFF",
+                'nav-link-selected': {
+                    'background': 'linear-gradient(90deg, rgba(0, 212, 255, 0.3), rgba(0, 118, 255, 0.4))',
+                    'color': '#FFFFFF',
                 },
             },
         )
         st.session_state.sidebar_navigation = choice
-        st.markdown("---")
-        st.caption("Quantum Bloch Sphere • Crafted for the next wave of explorers.")
     return choice
-
-
-def uptime_seconds() -> int:
-    return int((datetime.utcnow() - START_TIME).total_seconds())
-
-
-def render_system_health() -> Dict[str, str]:
-    import platform
-
-    try:
-        import psutil
-    except ImportError:  # pragma: no cover - guard for missing optional dependency
-        return {
-            "platform": platform.platform(),
-            "python": platform.python_version(),
-            "memory": "psutil missing",
-            "cpu": "psutil missing",
-            "uptime": "--",
-            "boot": "--",
-        }
-
-    uptime = uptime_seconds()
-    return {
-        "platform": platform.platform(),
-        "python": platform.python_version(),
-        "memory": f"{psutil.virtual_memory().percent}% used",
-        "cpu": f"{psutil.cpu_percent(interval=0.4)}%",
-        "uptime": f"{uptime // 3600}h {(uptime % 3600) // 60}m",
-        "boot": datetime.fromtimestamp(psutil.boot_time()).strftime("%Y-%m-%d %H:%M:%S"),
-    }

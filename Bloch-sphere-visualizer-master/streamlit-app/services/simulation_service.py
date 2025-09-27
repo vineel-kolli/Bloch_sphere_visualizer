@@ -1,6 +1,7 @@
 """Simulation utilities bridging the circuit grid and Qiskit backends."""
 from __future__ import annotations
 
+import numbers
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -12,12 +13,19 @@ try:  # Qiskit Aer is optional; fall back to BasicAer if missing
 except ImportError:  # pragma: no cover - optional dependency
     AerSimulator = None  # type: ignore
 
+try:  # BasicAer ships with qiskit-terra but guard for minimal installs
+    from qiskit import BasicAer
+except ImportError:  # pragma: no cover - optional dependency
+    BasicAer = None  # type: ignore
+
 try:
     from qiskit.providers.basicaer import QasmSimulatorPy
 except ImportError:  # pragma: no cover - optional dependency
     QasmSimulatorPy = None  # type: ignore
 
 from .quantum_services import (
+    SINGLE_GATES,
+    TWO_QUBIT_GATES,
     bloch_vectors_for_density,
     clean_measurements,
     compute_bloch_snapshots,
@@ -64,6 +72,83 @@ def _counts_to_probabilities(counts: Dict[str, int]) -> Dict[str, float]:
     return {key: counts[key] / total for key in ordered_keys}
 
 
+def _basic_aer_backend():
+    if BasicAer is not None:
+        try:  # Preferred accessor
+            return BasicAer.get_backend("qasm_simulator")
+        except Exception:  # pragma: no cover - backend access inconsistencies
+            try:
+                return BasicAer.QasmSimulator()
+            except Exception:  # pragma: no cover - fallback path
+                pass
+
+    if QasmSimulatorPy is not None:
+        try:
+            return QasmSimulatorPy()
+        except Exception:  # pragma: no cover - instantiation guard
+            return None
+
+    return None
+
+
+def _validate_grid(grid: Sequence[Sequence[Dict[str, Any]]]) -> Tuple[int, int]:
+    if not isinstance(grid, Sequence):
+        raise ValueError("Circuit grid is malformed.")
+
+    if len(grid) == 0:
+        raise ValueError("Circuit grid has no qubits configured.")
+
+    depths = set()
+    for row in grid:
+        if not isinstance(row, Sequence):
+            raise ValueError("Circuit grid row is malformed.")
+        depths.add(len(row))
+    if len(depths) > 1:
+        raise ValueError("Circuit rows must share the same timeline length.")
+
+    depth = depths.pop() if depths else 0
+    n_qubits = len(grid)
+
+    allowed_single = set(SINGLE_GATES)
+    allowed_multi = set(TWO_QUBIT_GATES)
+
+    for r, row in enumerate(grid):
+        if len(row) != depth:
+            raise ValueError("Circuit rows must share the same timeline length.")
+        for c, cell in enumerate(row):
+            if not isinstance(cell, dict):
+                raise ValueError(f"Cell q[{r}] • t{c} is not a mapping.")
+            gate = cell.get("gate")
+            if gate is None:
+                continue
+            role = cell.get("role")
+            if role == "single":
+                if gate not in allowed_single:
+                    raise ValueError(
+                        f"Unsupported single-qubit gate '{gate}' at q[{r}], t{c}."
+                    )
+                if gate in {"RX", "RY", "RZ"}:
+                    param = cell.get("param")
+                    if param is not None and not isinstance(param, numbers.Real):
+                        raise ValueError(
+                            f"Rotation gate at q[{r}], t{c} requires a numeric angle."
+                        )
+            elif role in {"control", "target"}:
+                if gate not in allowed_multi:
+                    raise ValueError(
+                        f"Unsupported multi-qubit gate '{gate}' at q[{r}], t{c}."
+                    )
+                pair = cell.get("pair")
+                if not isinstance(pair, int) or not (0 <= pair < n_qubits):
+                    raise ValueError("Two-qubit gate references an invalid partner index.")
+                if pair == r:
+                    raise ValueError("Two-qubit gate cannot target the same qubit.")
+            else:
+                raise ValueError("Circuit cell is missing role metadata for gate placement.")
+
+    return n_qubits, depth
+
+
 def _bloch_paths_from_density_matrices(
     density_matrices: Sequence[DensityMatrix],
 ) -> Dict[int, List[List[float]]]:
@@ -108,9 +193,13 @@ def _prepare_for_counts(circuit: QuantumCircuit) -> QuantumCircuit:
 def _run_qasm_counts(circuit: QuantumCircuit, shots: int) -> Dict[str, int]:
     backend = None
     if AerSimulator is not None:
-        backend = AerSimulator()
-    elif QasmSimulatorPy is not None:
-        backend = QasmSimulatorPy()
+        try:
+            backend = AerSimulator()
+        except Exception:  # pragma: no cover - Aer misconfiguration
+            backend = None
+
+    if backend is None:
+        backend = _basic_aer_backend()
 
     if backend is None:
         raise RuntimeError(
@@ -134,12 +223,28 @@ def simulate_grid(
 ) -> SimulationResult:
     """Run a simulation for the supplied circuit grid."""
 
+    try:
+        shots = max(1, int(shots))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Shots must be a positive integer.") from exc
+
+    try:
+        _validate_grid(grid)
+    except ValueError as exc:
+        raise ValueError(f"Invalid circuit grid: {exc}") from exc
+
     if custom_qasm:
-        circuit = QuantumCircuit.from_qasm_str(custom_qasm)
+        try:
+            circuit = QuantumCircuit.from_qasm_str(custom_qasm)
+        except Exception as exc:  # pragma: no cover - qiskit parsing exceptions
+            raise ValueError(f"Failed to parse custom QASM: {exc}") from exc
         qasm = custom_qasm
     else:
-        circuit = grid_to_qiskit(grid)
-        qasm = grid_to_qasm(grid)
+        try:
+            circuit = grid_to_qiskit(grid)
+            qasm = grid_to_qasm(grid)
+        except Exception as exc:  # pragma: no cover - conversion safety net
+            raise ValueError(f"Unable to build circuit from grid: {exc}") from exc
 
     if circuit.num_qubits == 0:
         raise ValueError("Circuit is empty. Add gates before simulating.")
@@ -160,7 +265,10 @@ def simulate_grid(
     simulator = simulator.lower()
     if simulator == "qasm":
         measured_circuit = _prepare_for_counts(cleaned)
-        counts = _run_qasm_counts(measured_circuit, shots)
+        try:
+            counts = _run_qasm_counts(measured_circuit, shots)
+        except Exception as exc:  # pragma: no cover - backend exec errors
+            raise RuntimeError(f"QASM simulation failed: {exc}") from exc
         probabilities = _counts_to_probabilities(counts)
 
     entangled = extract_entangled_pairs(grid)

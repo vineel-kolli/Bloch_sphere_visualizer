@@ -16,7 +16,7 @@ class SessionDefaults:
     depth: int = DEFAULT_DEPTH
     selected_gate: str = "H"
     angle: float = 1.0
-    sidebar_navigation: str = "Welcome"
+    sidebar_navigation: str = "Circuit Builder"
     simulator_mode: str = "statevector"
     shots: int = 1024
 

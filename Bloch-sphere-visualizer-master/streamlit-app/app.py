@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import streamlit as st
 
@@ -16,13 +16,13 @@ from services.quantum_services import (
     place_two_qubit,
     truncate_grid,
 )
-from services.simulation_service import simulate_grid
-from services.ui_helpers import inject_global_styles, render_system_health, sidebar_navigation
+from services.simulation_service import SimulationResult, simulate_grid
+from services.ui_helpers import inject_global_styles, sidebar_navigation
+from ui.components import render_live_state_panel
 from ui.pages import (
     render_analytics_page,
     render_circuit_builder_page,
-    render_health_page,
-    render_welcome_page,
+    render_simulation_page,
 )
 from utils.state import (
     ensure_session_state,
@@ -93,6 +93,36 @@ def refresh_simulation(force: bool = False) -> None:
         except Exception as exc:  # pylint: disable=broad-except
             set_simulation(None)
             st.session_state.last_sim_error = str(exc)
+
+
+def render_mission_telemetry(simulation: Optional[SimulationResult]) -> Dict[str, Any]:
+    """Render simulator controls and live telemetry in the sidebar."""
+
+    events: Dict[str, Any] = {}
+    with st.sidebar:
+        st.markdown("### 🛰️ Mission Telemetry")
+        simulator_mode_sidebar = st.radio(
+            "Simulator",
+            options=["Statevector", "QASM"],
+            index=0 if get_simulator_mode() == "statevector" else 1,
+            key="telemetry-simulator-mode",
+        )
+        events["simulator_mode"] = simulator_mode_sidebar.lower()
+
+        if simulator_mode_sidebar.lower() == "qasm":
+            shots_sidebar = st.slider(
+                "Shots",
+                min_value=256,
+                max_value=4096,
+                step=256,
+                value=get_shots(),
+                key="telemetry-shots",
+            )
+            events["shots"] = int(shots_sidebar)
+
+        render_live_state_panel(simulation, compact=True, key_namespace="sidebar-live")
+
+    return events
 
 
 def handle_grid_click(row: int, col: int) -> None:
@@ -209,58 +239,46 @@ refresh_simulation(force=False)
 # ---------------------------------------------------------------------------
 page = sidebar_navigation()
 simulation = get_simulation()
+telemetry_events = render_mission_telemetry(simulation)
 
-if page == "Welcome":
-    render_welcome_page()
+if page == "Circuit Builder":
+    builder_events = render_circuit_builder_page(simulation)
 
-elif page == "Circuit Builder":
-    events = render_circuit_builder_page(simulation)
+    apply_dimension_change(builder_events["n_qubits"], builder_events["depth"])
 
-    apply_dimension_change(events["n_qubits"], events["depth"])
+    if builder_events["selected_gate"] != st.session_state.selected_gate:
+        st.session_state.selected_gate = builder_events["selected_gate"]
 
-    if events["selected_gate"] != st.session_state.selected_gate:
-        st.session_state.selected_gate = events["selected_gate"]
+    if "gate_change" in builder_events:
+        st.session_state.selected_gate = builder_events["gate_change"]
+        notify(f"Selected {builder_events['gate_change']}", icon="🎯")
 
-    if "gate_change" in events:
-        st.session_state.selected_gate = events["gate_change"]
-        notify(f"Selected {events['gate_change']}", icon="🎯")
+    if builder_events["angle"] != st.session_state.angle:
+        st.session_state.angle = builder_events["angle"]
 
-    if events["angle"] != st.session_state.angle:
-        st.session_state.angle = events["angle"]
+    if "cell_click" in builder_events:
+        handle_grid_click(*builder_events["cell_click"])
 
-    if "cell_click" in events:
-        handle_grid_click(*events["cell_click"])
-
-    if events.get("repair"):
+    if builder_events.get("repair"):
         repair_links()
 
-    if events.get("clear"):
+    if builder_events.get("clear"):
         clear_circuit()
 
-    if events.get("sync"):
+    if builder_events.get("sync"):
         sync_qasm()
 
-    if events.get("stats"):
-        summary = events["stats"]
+    if builder_events.get("stats"):
+        summary = builder_events["stats"]
         notify(
             f"{summary['total_gates']} gates • {summary['entangling_gates']} entangling",
             icon="📊",
         )
 
-    simulator_mode = events.get("simulator_mode")
-    if simulator_mode and simulator_mode != get_simulator_mode():
-        set_simulator_mode(simulator_mode)
-        refresh_simulation(force=True)
-
-    if "shots" in events:
-        set_shots(events["shots"])
-        if get_simulator_mode() == "qasm":
-            refresh_simulation(force=True)
-
     prev_enabled = st.session_state.get("custom_qasm_enabled", False)
     prev_text = st.session_state.get("custom_qasm_text", st.session_state.qasm)
-    new_text = events.get("custom_qasm", prev_text)
-    new_enabled = events.get("custom_enabled", False)
+    new_text = builder_events.get("custom_qasm", prev_text)
+    new_enabled = builder_events.get("custom_enabled", False)
     set_custom_qasm(new_text, new_enabled)
 
     if new_enabled:
@@ -273,12 +291,28 @@ elif page == "Circuit Builder":
     if st.session_state.get("last_sim_error"):
         st.error(f"Simulation error: {st.session_state.last_sim_error}")
 
+elif page == "Simulation":
+    if st.session_state.get("last_sim_error"):
+        st.error(f"Simulation error: {st.session_state.last_sim_error}")
+    render_simulation_page(simulation)
+
 elif page == "Analytics":
     if st.session_state.get("last_sim_error"):
         st.error(f"Simulation error: {st.session_state.last_sim_error}")
     render_analytics_page(simulation)
 
 else:
-    stats = render_system_health()
-    render_health_page(stats)
+    st.error(f"Unknown page selection: {page}")
+
+simulator_mode = telemetry_events.get("simulator_mode")
+if simulator_mode and simulator_mode != get_simulator_mode():
+    set_simulator_mode(simulator_mode)
+    refresh_simulation(force=True)
+
+if "shots" in telemetry_events:
+    new_shots = int(telemetry_events["shots"])
+    if new_shots != get_shots():
+        set_shots(new_shots)
+        if get_simulator_mode() == "qasm":
+            refresh_simulation(force=True)
 

@@ -48,26 +48,57 @@ def render_gate_library(palette: GatePalette, selected_gate: str) -> Optional[st
     return change
 
 
-def render_live_state_panel(simulation: Optional[SimulationResult]) -> None:
-    """Show a compact live simulation summary with probabilities and Bloch sphere."""
+def render_live_state_panel(
+    simulation: Optional[SimulationResult],
+    *,
+    compact: bool = False,
+    key_namespace: str = "live",
+) -> None:
+    """Show a live simulation summary with probabilities and Bloch sphere."""
+
+    key_prefix = key_namespace or "live"
+
     st.markdown("#### 🔴 Live Quantum State")
     if not simulation:
         st.info("Interact with the circuit to generate live simulation data.")
         return
 
-    left, right = st.columns([1.3, 1])
-    with left:
+    labels = list(simulation.probabilities.keys())
+    values = [simulation.probabilities[label] for label in labels]
+
+    if compact:
         st.markdown("**Probability Landscape**")
-        labels = list(simulation.probabilities.keys())
-        values = [simulation.probabilities[label] for label in labels]
         if labels:
-            render_probability_echarts(labels, values, key="probabilities-live")
+            render_probability_echarts(labels, values, key=f"{key_prefix}-probabilities")
         else:
             st.warning("No measurement outcomes available.")
         if simulation.simulator == "qasm" and simulation.counts:
-            st.caption(
-                f"QASM simulator • {sum(simulation.counts.values())} shots"
+            st.caption(f"QASM simulator • {sum(simulation.counts.values())} shots")
+        else:
+            st.caption("Statevector simulator • Analytic probabilities")
+
+        st.markdown("**Bloch Snapshot**")
+        if simulation.bloch_snapshots:
+            primary = simulation.bloch_snapshots[0]
+            st.plotly_chart(
+                bloch_sphere(primary.vector, title=f"Qubit {primary.qubit}"),
+                use_container_width=True,
+                key=f"{key_prefix}-bloch-{primary.qubit}",
             )
+            st.caption(f"Purity: {primary.purity:.6f}")
+        else:
+            st.warning("No qubit data captured.")
+        return
+
+    left, right = st.columns([1.3, 1])
+    with left:
+        st.markdown("**Probability Landscape**")
+        if labels:
+            render_probability_echarts(labels, values, key=f"{key_prefix}-probabilities")
+        else:
+            st.warning("No measurement outcomes available.")
+        if simulation.simulator == "qasm" and simulation.counts:
+            st.caption(f"QASM simulator • {sum(simulation.counts.values())} shots")
         else:
             st.caption("Statevector simulator • Analytic probabilities")
 
@@ -78,7 +109,7 @@ def render_live_state_panel(simulation: Optional[SimulationResult]) -> None:
             st.plotly_chart(
                 bloch_sphere(primary.vector, title=f"Qubit {primary.qubit}"),
                 use_container_width=True,
-                key=f"bloch-live-{primary.qubit}",
+                key=f"{key_prefix}-bloch-{primary.qubit}",
             )
             st.caption(f"Purity: {primary.purity:.6f}")
         else:
