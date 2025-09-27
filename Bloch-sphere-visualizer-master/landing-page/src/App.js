@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 
 const features = [
@@ -50,9 +51,23 @@ const cardVariants = {
 };
 
 export default function App() {
+  const [started, setStarted] = useState(false);
+
   const handleStart = () => {
-    window.open("http://localhost:8501", "_self");
+    setStarted(true);
   };
+
+  if (started) {
+    return (
+      <iframe
+        src="http://localhost:8501"
+        title="Quantum Bloch Sphere Streamlit App"
+        className="fixed inset-0 h-screen w-screen border-0"
+        style={{ width: "100vw", height: "100vh", border: "none", margin: 0, padding: 0 }}
+        allow="clipboard-write; accelerometer; gyroscope"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-950 text-white">
