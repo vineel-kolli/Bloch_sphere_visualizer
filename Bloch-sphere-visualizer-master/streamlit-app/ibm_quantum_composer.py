@@ -8,7 +8,8 @@ import plotly.graph_objects as go
 import plotly.express as px
 from plotly.subplots import make_subplots
 import pandas as pd
-from qiskit import QuantumCircuit, transpile, Aer, execute
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
 from qiskit.quantum_info import partial_trace, DensityMatrix, Statevector
 from qiskit.visualization import circuit_drawer
 import matplotlib.pyplot as plt
@@ -318,9 +319,8 @@ def create_professional_circuit_visualization(circuit_data: List, qubit_count: i
 def analyze_entanglement(circuit):
     """Analyze quantum entanglement in the circuit"""
     try:
-        backend = Aer.get_backend('statevector_simulator')
-        job = execute(circuit, backend)
-        result = job.result()
+        backend = _statevector_backend()
+        result = _run_backend(circuit, backend)
         statevector = result.get_statevector()
         
         # Create density matrix
@@ -356,9 +356,8 @@ def simulate_circuit(circuit):
     """Simulate quantum circuit and return comprehensive results"""
     try:
         # Statevector simulation
-        backend_sv = Aer.get_backend('statevector_simulator')
-        job_sv = execute(circuit, backend_sv)
-        result_sv = job_sv.result()
+        backend_sv = _statevector_backend()
+        result_sv = _run_backend(circuit, backend_sv)
         statevector = result_sv.get_statevector()
         
         # Probability distribution
@@ -366,9 +365,8 @@ def simulate_circuit(circuit):
         
         # Measurement simulation if circuit has measurements
         if circuit.num_clbits > 0:
-            backend_qasm = Aer.get_backend('qasm_simulator')
-            job_qasm = execute(circuit, backend_qasm, shots=1024)
-            result_qasm = job_qasm.result()
+            backend_qasm = _qasm_backend()
+            result_qasm = _run_backend(circuit, backend_qasm, shots=1024)
             counts = result_qasm.get_counts()
         else:
             counts = {}
@@ -762,3 +760,16 @@ st.markdown("""
     <p>Experience quantum computing with IBM-level professional tools</p>
 </div>
 """, unsafe_allow_html=True)
+
+def _statevector_backend() -> AerSimulator:
+    return AerSimulator(method="statevector")
+
+
+def _qasm_backend() -> AerSimulator:
+    return AerSimulator(method="automatic")
+
+
+def _run_backend(circuit: QuantumCircuit, backend: AerSimulator, shots: Optional[int] = None):
+    compiled = transpile(circuit, backend)
+    run_kwargs = {"shots": shots} if shots is not None else {}
+    return backend.run(compiled, **run_kwargs).result()
