@@ -77,17 +77,16 @@ def render_live_state_panel(
         else:
             st.caption("Statevector simulator • Analytic probabilities")
 
-        st.markdown("**Bloch Snapshot**")
-        if simulation.bloch_snapshots:
-            primary = simulation.bloch_snapshots[0]
+        st.markdown("**Global Mixed State**")
+        if simulation.global_mixed_state and len(simulation.global_mixed_state) == 3:
             st.plotly_chart(
-                bloch_sphere(primary.vector, title=f"Qubit {primary.qubit}"),
+                bloch_sphere(simulation.global_mixed_state, title="Global Mixed State"),
                 use_container_width=True,
-                key=f"{key_prefix}-bloch-{primary.qubit}",
+                key=f"{key_prefix}-global-mixed-state",
             )
-            st.caption(f"Purity: {primary.purity:.6f}")
+            st.caption(f"Global Purity: {simulation.global_mixed_purity:.6f}")
         else:
-            st.warning("No qubit data captured.")
+            st.warning("No global mixed state data available.")
         return
 
     left, right = st.columns([1.3, 1])
@@ -103,17 +102,16 @@ def render_live_state_panel(
             st.caption("Statevector simulator • Analytic probabilities")
 
     with right:
-        st.markdown("**Bloch Snapshot**")
-        if simulation.bloch_snapshots:
-            primary = simulation.bloch_snapshots[0]
+        st.markdown("**Global Mixed State**")
+        if simulation.global_mixed_state and len(simulation.global_mixed_state) == 3:
             st.plotly_chart(
-                bloch_sphere(primary.vector, title=f"Qubit {primary.qubit}"),
+                bloch_sphere(simulation.global_mixed_state, title="Global Mixed State"),
                 use_container_width=True,
-                key=f"{key_prefix}-bloch-{primary.qubit}",
+                key=f"{key_prefix}-global-mixed-state",
             )
-            st.caption(f"Purity: {primary.purity:.6f}")
+            st.caption(f"Global Purity: {simulation.global_mixed_purity:.6f}")
         else:
-            st.warning("No qubit data captured.")
+            st.warning("No global mixed state data available.")
 
 
 def render_circuit_canvas(grid, n_qubits: int, depth: int) -> None:

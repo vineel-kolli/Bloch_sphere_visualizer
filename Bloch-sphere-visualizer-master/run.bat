@@ -29,7 +29,7 @@ echo      Streamlit backend started. Waiting for services to warm up...
 
 echo.
 echo [3/4] Launching React landing page on http://localhost:3000
-start "React Landing" cmd /k cd /d "%SCRIPT_DIR%landing-page" ^&^& npm start
+start "React Landing" cmd /k cd /d "%SCRIPT_DIR%landing-page" ^&^& set BROWSER=none ^&^& npm start
 
 echo      React development server starting...
 

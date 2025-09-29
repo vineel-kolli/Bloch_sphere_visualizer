@@ -496,9 +496,9 @@ def create_bloch_sphere_3d(statevector, qubit_index=0):
             zaxis=dict(visible=False),
             aspectmode='cube'
         ),
-        title=f"Bloch Sphere - Qubit {qubit_index}",
         height=500,
-        width=500
+        width=500,
+        margin=dict(l=0, r=0, t=10, b=0),
     )
     
     return fig

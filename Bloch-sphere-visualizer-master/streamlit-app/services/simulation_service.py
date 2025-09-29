@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numbers
+import numpy as np
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -31,9 +32,11 @@ from .quantum_services import (
     compute_bloch_snapshots,
     density_matrix_from_circuit,
     extract_entangled_pairs,
+    global_mixed_state_bloch_vector,
     grid_to_qasm,
     grid_to_qiskit,
     simulate_per_gate,
+    state_purity,
 )
 
 
@@ -54,6 +57,8 @@ class SimulationResult:
     bloch_paths: Dict[int, List[List[float]]]
     entangled_pairs: List[Tuple[int, int]]
     simulator: str
+    global_mixed_state: List[float]  # New field for global mixed state
+    global_mixed_purity: float       # Purity of the global mixed state
 
 
 def _statevector_probabilities(circuit: QuantumCircuit) -> Dict[str, float]:
@@ -273,6 +278,12 @@ def simulate_grid(
 
     entangled = extract_entangled_pairs(grid)
 
+    # Compute global mixed state
+    global_vector = global_mixed_state_bloch_vector(density)
+    # Compute global purity (trace of density matrix squared)
+    rho_global = density.data if hasattr(density, 'data') else density._data
+    global_purity = float(np.real(np.trace(rho_global @ rho_global)))
+
     return SimulationResult(
         circuit=circuit,
         qasm=qasm,
@@ -282,4 +293,6 @@ def simulate_grid(
         bloch_paths=paths,
         entangled_pairs=entangled,
         simulator="qasm" if simulator == "qasm" else "statevector",
+        global_mixed_state=global_vector.tolist(),
+        global_mixed_purity=global_purity,
     )

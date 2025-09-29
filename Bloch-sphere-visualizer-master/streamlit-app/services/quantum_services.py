@@ -237,6 +237,45 @@ def state_purity(rho: np.ndarray) -> float:
     return float(np.real(np.trace(rho @ rho)))
 
 
+def global_mixed_state_bloch_vector(dm: DensityMatrix) -> np.ndarray:
+    """
+    Compute a global mixed state representation for visualization.
+    For multi-qubit systems, this creates a weighted average of the individual 
+    qubit Bloch vectors, providing an overall system visualization.
+    """
+    n_qubits = dm.num_qubits
+    if n_qubits == 1:
+        # For single qubit, just return the standard Bloch vector
+        rho = dm_to_numpy(dm)
+        return bloch_vector_from_density(rho)
+    
+    # For multi-qubit systems, compute weighted average of individual qubit vectors
+    vectors = bloch_vectors_for_density(dm)
+    purities = []
+    
+    # Calculate individual qubit purities for weighting
+    for qubit in range(n_qubits):
+        trace_out = [i for i in range(n_qubits) if i != qubit]
+        reduced = partial_trace(dm, qargs=trace_out)
+        rho = dm_to_numpy(reduced)
+        purities.append(state_purity(rho))
+    
+    # Compute weighted average (more pure qubits get higher weight)
+    total_purity = sum(purities) if sum(purities) > 0 else 1.0
+    weights = [p / total_purity for p in purities]
+    
+    global_vector = np.zeros(3)
+    for i, (vector, weight) in enumerate(zip(vectors, weights)):
+        global_vector += weight * vector
+    
+    # Normalize to ensure it stays within the Bloch sphere
+    magnitude = np.linalg.norm(global_vector)
+    if magnitude > 1.0:
+        global_vector = global_vector / magnitude
+    
+    return global_vector
+
+
 def simulate_per_gate(circuit: QuantumCircuit) -> List[DensityMatrix]:
     cleaned = clean_measurements(circuit)
     statevector = Statevector.from_label("0" * cleaned.num_qubits)

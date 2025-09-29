@@ -67,8 +67,7 @@ def bloch_sphere(vector: Sequence[float], title: str = "Bloch sphere") -> go.Fig
         zaxis=dict(nticks=5, range=[-1.2, 1.2]),
     )
     fig.update_layout(
-        title=title,
-        margin=dict(l=0, r=0, t=40, b=0),
+        margin=dict(l=0, r=0, t=10, b=0),
         scene_aspectmode="cube",
         template="plotly_dark",
     )
@@ -148,8 +147,7 @@ def bloch_evolution_animation(
         zaxis=dict(nticks=5, range=[-1.2, 1.2]),
     )
     fig.update_layout(
-        title=title,
-        margin=dict(l=0, r=0, t=40, b=0),
+        margin=dict(l=0, r=0, t=10, b=0),
         scene_aspectmode="cube",
         updatemenus=[
             {
