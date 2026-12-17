@@ -1,90 +1,157 @@
+# Quantum Bloch Sphere Visualizer
 
-<div align="center">
+An interactive quantum circuit builder and Bloch sphere visualizer, combining a React landing page with a Streamlit + Qiskit quantum application.
 
-# � Quantum Bloch Sphere Visualizer
+## Project Structure
 
-Craft & explore quantum circuits with a polished developer workflow: a **React + Tailwind landing page** on port `3000` that funnels people into an interactive **Streamlit + Qiskit lab** on port `8501`.
-
-</div>
-
-## 📁 Project Structure
-
-```
-Bloch-sphere-visualizer-master/
-├── landing-page/           # React 18 + Tailwind + Framer Motion landing experience
-├── streamlit-app/          # Streamlit quantum circuit builder & Bloch sphere visualizer
-├── run.bat                 # Windows helper to launch both apps in dedicated terminals
-├── README.md               # You are here
+```text
+.
+├── landing-page/
+│   ├── public/
+│   ├── src/
+│   ├── package.json
+│   └── package-lock.json
+│
+├── streamlit-app/
+│   ├── app.py
+│   ├── ibm_quantum_composer.py
+│   ├── requirements.txt
+│   ├── services/
+│   ├── ui/
+│   └── utils/
+│
 ├── .gitignore
-└── LICENSE
+└── README.md
 ```
 
-## 🚀 Quick Start
+## Applications
 
-### Prerequisites
+### 1. React Landing Page
 
-- **Python 3.10+** (for Streamlit + Qiskit)
-- **Node.js 18+** and **npm** (for the React landing page)
+The landing page introduces the Quantum Bloch Sphere Visualizer and provides access to the interactive quantum workspace.
 
-### 1. Install dependencies
+**Technologies:**
+- React 18
+- Tailwind CSS
+- Framer Motion
+- Three.js
 
-```powershell
-# From the repository root
+**Run locally:**
 
-# Python environment (recommended virtual env)
-python -m venv .venv
-. .\venv\Scripts\Activate.ps1
-pip install -r streamlit-app/requirements.txt
-
-# React landing page
+```bash
 cd landing-page
 npm install
-cd ..
-```
-
-### 2. Launch everything (Windows)
-
-```powershell
-run.bat
-```
-
-Two new terminal windows will appear:
-
-- **Streamlit App** → http://localhost:8501
-- **React Landing Page** → http://localhost:3000
-
-Click **“🚀 Start Building”** in the landing page to jump straight into the Streamlit circuit builder.
-
-### Manual start (optional)
-
-```powershell
-# Window 1
-cd streamlit-app
-streamlit run app.py
-
-# Window 2
-cd landing-page
 npm start
 ```
 
-## 🧠 What’s Inside
+Open:
 
-- **Streamlit Quantum Lab** (`streamlit-app/`)
-   - Drag-and-drop circuit builder inspired by IBM Quantum Composer
-   - OpenQASM synchronisation, statevector simulation, and Bloch sphere animations
-   - Qiskit 1.2, Plotly, NumPy, and Streamlit for rapid exploration
+http://localhost:3000
 
-- **React Landing Page** (`landing-page/`)
-   - Tailwind CSS gradients, glassmorphism, and Framer Motion micro-interactions
-   - CTA wired to the Streamlit experience (`http://localhost:8501`)
-   - Configured via `tailwind.config.js`, `postcss.config.js`, and `package.json`
+**Production build:**
 
-## 🛠️ Development Tips
+```bash
+npm run build
+```
 
-- Streamlit dependencies are pinned in `streamlit-app/requirements.txt`. Regenerate the virtual environment whenever you pull updates.
-- Tailwind utilities live in `landing-page/src/index.css`; component logic is in `landing-page/src/App.js`.
-- Update the `run.bat` file if you change ports or directory names so both windows launch correctly.
+### 2. Streamlit Quantum Application
 
-## 📄 License
+The interactive quantum workspace provides circuit construction, simulation, and Bloch sphere visualization.
 
-This project is released under the MIT License. See `LICENSE` for details.
+**Technologies:**
+- Python 3.12
+- Streamlit
+- Qiskit
+- Qiskit Aer
+- NumPy
+- Plotly
+
+**Run locally from the repository root:**
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+
+python -m pip install -r streamlit-app/requirements.txt
+
+python -m streamlit run streamlit-app/app.py
+```
+
+Open:
+
+http://localhost:8501
+
+## Features
+
+- Interactive quantum circuit builder.
+- Single-qubit and two-qubit quantum gates.
+- OpenQASM synchronization.
+- Quantum circuit simulation using Qiskit.
+- Statevector and measurement-based simulation.
+- Bloch sphere visualization.
+- Simulation analytics and circuit inspection.
+
+## Deployment
+
+The project uses two separate hosting platforms.
+
+### Streamlit Community Cloud
+
+Deploy the quantum application using:
+
+| Setting | Value |
+|---|---|
+| Repository | `vineel-kolli/Bloch_sphere_visualizer` |
+| Branch | `main` |
+| Main file path | `streamlit-app/app.py` |
+| Python dependencies | `streamlit-app/requirements.txt` |
+| Python version | `3.12` |
+
+Streamlit Community Cloud will provide a public URL for the application.
+
+### Vercel
+
+Deploy the React landing page using:
+
+| Setting | Value |
+|---|---|
+| Framework | Create React App |
+| Root directory | `landing-page` |
+| Build command | `npm run build` |
+| Output directory | `build` |
+
+Configure this environment variable in Vercel:
+
+```text
+REACT_APP_STREAMLIT_URL=https://your-streamlit-app-url
+```
+
+Replace the example URL with the actual deployed Streamlit application URL.
+
+The landing page's Start Building buttons open the Streamlit application in a new browser tab.
+
+After changing environment variables, redeploy the Vercel application.
+
+## Development
+
+**Install frontend dependencies:**
+
+```bash
+cd landing-page
+npm ci
+```
+
+**Check Python dependencies:**
+
+```bash
+cd ~/projects/bloch-sphere-visualizer
+source .venv/bin/activate
+python -m pip check
+```
+
+## Notes
+
+- Use Python 3.12 for the pinned quantum application dependencies.
+- Keep `.venv/`, `node_modules/`, build outputs, and environment secrets out of Git.
+- Configure deployment environment variables through the hosting platform.
+- The React landing page and Streamlit application are deployed independently.
